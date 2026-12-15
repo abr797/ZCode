@@ -92,7 +92,7 @@ export function ContentPane({
   );
 }
 
-export function MessageRow({
+function MessageRowImpl({
   copy = DEFAULT_TUI_COPY,
   expandedWorkflowRunIds,
   message,
@@ -183,6 +183,20 @@ export function MessageRow({
     }),
   );
 }
+
+// Memory fix (2026-12-15): every streamed delta re-renders ContentPane; without this memo each
+// completed message re-rendered its native <markdown> (opentui's native memory is refcounted, not
+// GC-tracked), which leaked RSS proportionally to transcript size × delta count. append*Delta keeps
+// the identity of non-streaming messages, so equality by `message` is sufficient.
+export const MessageRow = React.memo(
+  MessageRowImpl,
+  (prev, next) =>
+    prev.message === next.message &&
+    prev.terminalWidth === next.terminalWidth &&
+    prev.copy === next.copy &&
+    prev.expandedWorkflowRunIds === next.expandedWorkflowRunIds &&
+    prev.workflowCardsByToolCallId === next.workflowCardsByToolCallId,
+);
 
 function CompactTimelineRow({
   copy,

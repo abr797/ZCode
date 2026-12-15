@@ -19,6 +19,19 @@ const h = React.createElement as (
   ...children: React.ReactNode[]
 ) => React.ReactElement;
 
+// Memory fix (2026-12-15): a fresh syntaxStyle object per render made opentui-react's
+// updateProperties() re-apply the style on every re-render (it compares props by reference), which
+// re-highlights the whole native <markdown> content. Themes are stable objects, so cache per theme.
+const syntaxStyleByTheme = new WeakMap<object, ReturnType<typeof createMarkdownSyntaxStyle>>();
+function markdownSyntaxStyle(theme: Parameters<typeof createMarkdownSyntaxStyle>[0]) {
+  let style = syntaxStyleByTheme.get(theme);
+  if (style === undefined) {
+    style = createMarkdownSyntaxStyle(theme);
+    syntaxStyleByTheme.set(theme, style);
+  }
+  return style;
+}
+
 export function detectMarkdownRenderMode(
   components: Record<string, unknown> = baseComponents,
 ): MarkdownRenderMode {
@@ -27,7 +40,7 @@ export function detectMarkdownRenderMode(
   return "plain";
 }
 
-export function MarkdownText({
+export const MarkdownText = React.memo(function MarkdownText({
   content,
   foregroundColor,
   mode = detectMarkdownRenderMode(),
@@ -39,7 +52,7 @@ export function MarkdownText({
     return h("text", { style: { fg: textColor } }, "");
   }
 
-  const syntaxStyle = createMarkdownSyntaxStyle(theme);
+  const syntaxStyle = markdownSyntaxStyle(theme);
   if (mode === "markdown") {
     if (syntaxStyle) {
       return h("markdown", {
@@ -65,4 +78,4 @@ export function MarkdownText({
   }
 
   return h("text", { style: { fg: textColor } }, content);
-}
+});
